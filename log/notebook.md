@@ -15,6 +15,7 @@ a global dust storm (see `CLAUDE.md`). **Deadline:** 30 Nov 2026.
 | --- | --- | --- | --- | --- |
 | D1 | 2026-11-26 | Deadline 30 Nov; plan compressed to four days; no Mars Climate Database compile, use a published profile | Hannes, on AI recommendation | Planning session |
 | D2 | 2026-11-26 | Frame the question as the *atmosphere* limit within the instructor-approved direction (photonic-integrated terminals for deep-space data return) | Hannes, on AI recommendation | Instructor approval of the wider direction |
+| D3 | 2026-11-26 | Write the graded HKUST paper only in the AASTeX v7 Overleaf template, at full length per the course requirements; RNAAS is an optional later step, not a constraint now. Replaces Acta Astronautica as benchmark format | Hannes | Course priority; RNAAS guidelines (journals.aas.org/research-note-preparation-guidelines) |
 
 ## Revisions
 
@@ -53,7 +54,7 @@ Each revision: issue → how AI was used → evidence or test → decision → e
 - Done: fresh clone; Python environment; downloaded dust refractive
   indices, ACS 2018-storm aerosol profiles, ATRAN files and the Pathfinder
   entry profile (all listed in `data/README.md`).
-- Decisions: none yet. Open: Mars profile and how to fill the lowest 9 km;
+- Decisions: D3 (Hannes). Open: Mars profile and how to fill the lowest 9 km;
   dust index source; CO₂ broadening of H₂O; whether to keep the ATRAN check.
 - Revisions: none.
 - Evidence: F1, F2, E1.

@@ -23,7 +23,18 @@ you write here as published.
 - **Goals, in order:** (1) the graded essay: paper + course note, (2) a
   Research Note of the AAS (RNAAS) from the core result after the deadline,
   (3) a journal paper only if the RNAAS goes well.
-- **Benchmark format for the paper:** Acta Astronautica research paper.
+- **Priority:** the HKUST assignment comes first. Everything before
+  30 Nov serves the graded essay; the RNAAS is only an option afterwards.
+- **Template (use only this one):** AASTeX v7.0.1 in the Overleaf project,
+  cloned to `../paper/` (outside this public repository, because the final
+  PDFs carry the student ID). The graded paper is written in it at full
+  length, following the course requirements below, not the RNAAS limits.
+- **Later option, RNAAS:**
+  [guidelines](https://journals.aas.org/research-note-preparation-guidelines/):
+  ≤ 1,500 words including title, headers, captions and references (150 for
+  the required abstract); one figure *or* one table; no line numbers; not
+  peer reviewed; no charge. Cut down from the graded paper only after
+  submission.
 - **Baseline to reproduce and beat:** Fernández Rodríguez, Rowland &
   Overzier, arXiv:2504.16955 (`src/link.py`, test passes).
 
