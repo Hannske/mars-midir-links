@@ -27,11 +27,14 @@ Each revision: issue → how AI was used → evidence or test → decision → e
 
 | ID | Finding | Evidence |
 | --- | --- | --- |
+| F1 | The dust k values at 4–5 µm are the least constrained input. Wolff et al. 2009 (CRISM) reach only 3.2 µm; Wolff & Clancy 2003 fit TES data redward of 5 µm, and their starting k there is the Clancy et al. 1995 palagonite (Roush et al. 1991). The table in use gives k = 0.0114 at 4.60 µm. To check against the papers' figures. | `data/raw/optical_constants/Dust_Refractive_Indicies.txt`; Wolff & Clancy 2003 §3 |
+| F2 | CO₂-broadened widths for H₂O are not served by HITRANonline (0 of 7,000+ lines in four bands, HAPI 1.3 and API v2), although Tan et al. 2022 (Table 6) list them. A substitute is needed. | E1; `data/README.md` |
 
 ## Evidence
 
 | ID | What it shows | File | Check |
 | --- | --- | --- | --- |
+| E1 | 5 Nov HITRAN files lacked `molec_id`/`local_iso_id`, which HAPI needs; re-fetched with them | `src/fetch_hitran.py`, `data/raw/hitran/` | Same line counts, other columns byte-identical; HAPI Voigt run on CO succeeds |
 
 ## Sessions
 
@@ -44,6 +47,21 @@ Each revision: issue → how AI was used → evidence or test → decision → e
 - Evidence: none.
 - My own contribution: proposed the wider direction to the instructor and
   obtained approval; set the deadline; asked for the clean restart.
+
+### Session 2 · 26 Nov 2026 · Claude Code · claude-opus-5-5
+
+- Done: fresh clone; Python environment; downloaded dust refractive
+  indices, ACS 2018-storm aerosol profiles, ATRAN files and the Pathfinder
+  entry profile (all listed in `data/README.md`).
+- Decisions: none yet. Open: Mars profile and how to fill the lowest 9 km;
+  dust index source; CO₂ broadening of H₂O; whether to keep the ATRAN check.
+- Revisions: none.
+- Evidence: F1, F2, E1.
+- References added: `Magalhaes1999`, `PathfinderEDL`, `Ranjan2017`,
+  `RanjanDustData` (checks noted in `references.bib`).
+- My own contribution: asked for the data to be downloaded and checked
+  before the analysis; asked to check HITRAN for missing parts, which led
+  to E1 and F2.
 
 ### Template
 

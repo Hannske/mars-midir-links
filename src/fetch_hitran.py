@@ -5,6 +5,7 @@ Run from anywhere:  python src/fetch_hitran.py
 
 Choices made by Hannes (5 Nov 2026): one broad window, all isotopologues,
 CO2-broadening parameters requested explicitly.
+26 Nov 2026: molecule and isotopologue ids added (the 5 Nov files lacked them).
 """
 from pathlib import Path
 
@@ -19,6 +20,7 @@ MOLECULES = {"H2O": 1, "CO2": 2, "CO": 5}
 # gamma_CO2/n_CO2/delta_CO2: CO2 broadening (may be missing, '#', for some molecules;
 # for CO2 lines in a CO2 atmosphere, gamma_self/n_self are the relevant columns).
 PARAMETERS = [
+    "molec_id", "local_iso_id",  # needed by HAPI for partition sums and abundances
     "nu", "sw", "a", "elower",
     "gamma_air", "n_air", "delta_air",
     "gamma_self", "n_self",
