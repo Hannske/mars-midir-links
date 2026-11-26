@@ -1,0 +1,8 @@
+numpy>=2.0
+scipy
+matplotlib
+miepython>=3.0
+hitran-api>=1.3
+pytest
+astropy  # only for explore/conjunction_check.py
+# radis  # optional second line-by-line code for cross-checks
