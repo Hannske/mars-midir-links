@@ -1,0 +1,275 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,siunitx,booktabs,enumitem,xcolor,graphicx,hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\setlist{nosep,leftmargin=1.4em}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\handcheck}[1]{\par\smallskip\noindent\colorbox{black!6}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{Check by hand.} #1}}\par\smallskip}
+\title{Analysis guide: concepts and code}
+\author{Mars mid-infrared laser link study}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+This note explains each step of the analysis, the physics behind it, where
+it sits in the code, and how to check it by hand. Numbers quoted here come
+from the saved outputs in \code{results/}.
+
+\section{Pipeline}
+
+The whole calculation answers one question: how many dB does the
+atmosphere take from the link at 1.55\,\si{\micro m} and in the 4--5\,\si{\micro m} band?
+The atmospheric loss has two parts, gas and dust, which add in dB:
+\begin{equation}
+  L_\mathrm{atm} = \frac{4.343}{\sin\varepsilon}\,
+  \bigl(\tau_\mathrm{gas}(\lambda) + \tau_\mathrm{dust}(\lambda)\bigr),
+  \qquad 4.343 = 10\log_{10} e .
+\end{equation}
+Here $\tau$ is the zenith optical depth (Beer--Lambert law,
+$T = e^{-\tau}$) and $1/\sin\varepsilon$ the airmass at elevation
+$\varepsilon$.
+
+\begin{center}\small
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}llll@{}}
+\toprule
+Step & Script & Output & Paper \\
+\midrule
+1 Atmosphere layers & \code{src/atmosphere.py} & (used by step 2) & Sec.\ 4 \\
+2 Gas spectra & \code{src/run\_gas.py} & \code{results/gas\_summary.json} & Fig.\ 1 \\
+2b Cross-check with HAPI & \code{src/check\_hapi.py} & \code{results/check\_hapi.json} & Sec.\ 7 \\
+3 Dust Mie grid & \code{src/run\_dust.py} & \code{results/dust\_ratios.csv}, \code{dust\_summary.json} & Figs.\ 2, 3 \\
+4 Link scenarios & \code{src/run\_link.py} & \code{results/link\_scenarios.csv} & Table 3, Fig.\ 4 \\
+5 Figures, table & \code{src/make\_figures.py}, \code{make\_tables.py} & \code{figures/}, \code{results/table\_link.tex} & \\
+\bottomrule
+\end{tabular}}
+\end{center}
+Run them in this order with \code{python -m src.run\_gas} and so on;
+\code{python -m pytest} runs the 16 unit tests.
+
+\section{Atmosphere profile (\code{src/atmosphere.py})}
+
+\textbf{Idea.} Gas absorption needs, for each height, the pressure $p$
+(sets the line widths), the temperature $T$ (sets line strengths and
+Doppler widths) and the number of molecules above each square centimetre
+(the column $N$).
+
+\textbf{Code.}
+\begin{itemize}
+  \item \code{load\_pathfinder}: the measured Mars Pathfinder entry profile
+    (9--80\,km).
+  \item \code{extend\_to\_surface}: below 9\,km there is no data, so $T$
+    rises by 2.5\,K/km towards the ground (tested 1.5 and 3.5), and $p$
+    follows hydrostatic balance, $\mathrm{d}\ln p/\mathrm{d}z = -mg/(kT)$,
+    integrated numerically.
+  \item \code{layers}: 35 homogeneous layers (1\,km thick up to 20\,km, then
+    4\,km). Each layer gets the geometric-mean pressure, the mean $T$ and
+    the column $N = \Delta p/(m g)$: the weight of the gas in the layer
+    divided by the weight of one molecule.
+\end{itemize}
+
+\handcheck{Scale height $H = kT/(mg)$ with $m = 43.49$\,amu,
+$g = 3.71$\,m\,s$^{-2}$, $T = 210$\,K gives $H \approx 10.8$\,km. Total
+column $N = p_s/(mg) = 696\,\text{Pa}/(43.49 \times 1.66\times10^{-27}\,
+\text{kg}\times3.71) \approx 2.6\times10^{23}$\,cm$^{-2}$. Code:
+$p_s = 6.96$\,mbar, $N = 2.60\times10^{23}$\,cm$^{-2}$.}
+
+\section{Gas absorption (\code{src/gas.py}, \code{src/run\_gas.py})}
+
+\textbf{Idea.} Each molecule absorbs only at its own spectral lines. In the
+4--5\,\si{\micro m} band CO$_2$ (the $\nu_3$ band at 4.3\,\si{\micro m}) and CO (its
+fundamental at 4.7\,\si{\micro m}) have thousands of lines. Between the lines there
+are windows. The task is to find a clear window and to compute how much it
+still absorbs.
+
+\textbf{Optical depth of one line in one layer.}
+\begin{equation}
+  \tau(\nu) = S(T)\; x\,N\; \phi(\nu-\nu_0) ,
+\end{equation}
+with the line strength $S$ (per molecule), the volume mixing ratio $x$
+(CO$_2$ 0.949, CO $7.47\times10^{-4}$), the layer column $N$ and the
+normalised line shape $\phi$ (area 1). Summed over all lines and layers.
+
+\begin{itemize}
+  \item \textbf{Line list.} HITRAN2020 gives $\nu_0$, $S$ at 296\,K, the
+    lower-state energy $E''$ and the broadening coefficients
+    (\code{load\_lines}).
+  \item \textbf{Line strength at Mars temperature} (\code{line\_strength}):
+    \[
+      S(T) = S_{296}\,\frac{Q(296)}{Q(T)}\,
+      e^{-c_2E''(1/T - 1/296)}\,
+      \frac{1-e^{-c_2\nu_0/T}}{1-e^{-c_2\nu_0/296}} .
+    \]
+    The partition sum $Q$ (from HAPI, TIPS-2021) counts the occupied
+    states; the exponential is the Boltzmann population of the lower
+    level. Cold Mars thins out lines from high $E''$.
+  \item \textbf{Line shape} (\code{voigt}): a Voigt profile, the
+    convolution of
+    \begin{itemize}
+      \item Doppler broadening (thermal motion),
+        $\alpha_D = \frac{\nu_0}{c}\sqrt{2\ln2\,kT/m}$
+        (\code{doppler\_hwhm}),
+      \item pressure (Lorentz) broadening by collisions,
+        $\gamma_L = \gamma_0\,p\,(296/T)^{n}$.
+    \end{itemize}
+    The bath gas on Mars is CO$_2$, so CO$_2$ lines use HITRAN's
+    \code{gamma\_self}, CO lines \code{gamma\_CO2}, and H$_2$O
+    $1.7\times$\code{gamma\_air} (no CO$_2$ value in HITRAN). Computed
+    with the Faddeeva function \code{scipy.special.wofz}.
+  \item \textbf{Line wings} (\code{tau\_molecule}): each strong line is
+    computed out to $\pm25$\,cm$^{-1}$, weak lines to $\pm1$\,cm$^{-1}$
+    (their wings are below $\tau = 10^{-6}$). Grid step 0.001\,cm$^{-1}$,
+    finer than the Doppler width.
+  \item \textbf{Laser band} (\code{band\_average}): a laser modulated at
+    10\,Gbit/s and Doppler-shifted by the orbit covers
+    $\approx0.5$\,cm$^{-1}$. The code averages the \emph{transmission}
+    over this band and converts back,
+    $\tau_\mathrm{eq} = -\ln\langle e^{-\tau}\rangle$. Averaging $\tau$
+    itself would be wrong: a black line core would dominate the average,
+    although the light next to it passes.
+  \item \textbf{Window} (\code{best\_window}): the wavelength of minimum
+    $\tau_\mathrm{eq}$ between 4.55 and 4.65\,\si{\micro m}: 4.557\,\si{\micro m} (2194.6\,cm$^{-1}$),
+    0.014\,dB at zenith. At 1.55\,\si{\micro m}: 0.005\,dB.
+\end{itemize}
+
+\handcheck{CO at the surface ($T \approx 209$\,K, $p = 6.6\times10^{-3}$\,atm,
+2174\,cm$^{-1}$, 28\,amu):
+\begin{itemize}
+  \item Doppler: thermal speed $\sqrt{2\ln2\,kT/m} \approx 290$\,m/s, so
+    $\alpha_D \approx 2174 \times 290/3\times10^8 \approx 2.1\times10^{-3}$\,cm$^{-1}$.
+  \item Lorentz: $0.07 \times 6.6\times10^{-3}\times(296/209)^{0.7}
+    \approx 6\times10^{-4}$\,cm$^{-1}$.
+  \item So the lines are Doppler-dominated (code: $2.10\times10^{-3}$ and
+    $6.1\times10^{-4}$).
+  \item Line centre of the strongest CO line ($S = 4.6\times10^{-19}$\,cm):
+    $\tau_0 \approx S\,xN\sqrt{\ln2/\pi}/\alpha_D \approx 2\times10^4$:
+    completely black.
+  \item Far from a line the Lorentz wing gives
+    $\tau \approx S\,xN\,\gamma_L/(\pi\,\Delta\nu^2)$; between two CO lines
+    this is $\sim10^{-3}$, i.e.\ $\sim0.01$\,dB.
+\end{itemize}}
+
+\textbf{Known limit.} The 25\,cm$^{-1}$ cut removes the far wing of the
+CO$_2$ band 150\,cm$^{-1}$ away. With realistic (sub-Lorentzian) far wings
+the independent check estimates the window loss at 0.01--0.05\,dB. Still
+negligible against dust.
+
+\section{Dust (\code{src/dust.py}, \code{src/run\_dust.py})}
+
+\textbf{Idea.} Dust grains are comparable in size to the wavelength, so
+they scatter and absorb by Mie theory. How strongly depends on the size
+parameter $x = 2\pi r/\lambda$ and the refractive index $m = n - ik$.
+
+\begin{itemize}
+  \item \textbf{Extinction efficiency} $Q_\mathrm{ext}(x,m)$: cross-section
+    divided by the geometric area $\pi r^2$. Computed with
+    \code{miepython}. Limits: $Q\to0$ for $x\ll1$ (Rayleigh), $Q\to2$ for
+    $x\gg1$ (extinction paradox: the grain blocks its area and diffracts
+    as much again). In between, $Q$ peaks at $\approx3$--4 where the light
+    through the grain and around it interfere.
+  \item \textbf{Size distribution} (\code{gamma\_dist}): a modified gamma
+    distribution with effective radius $r_\mathrm{eff}$ (area-weighted
+    mean radius) and effective variance $v_\mathrm{eff}$ (width),
+    $n(r) \propto r^{(1-3v)/v} e^{-r/(r_\mathrm{eff}v)}$.
+  \item \textbf{Mean cross-section} (\code{mean\_cext}):
+    $\langle C\rangle = \int \pi r^2 Q(r)\,n(r)\,\mathrm{d}r / \int n(r)\,\mathrm{d}r$
+    on 1000 log-spaced radii.
+  \item \textbf{Ratio to the visible} (\code{tau\_ratio}): dust opacity is
+    measured at 0.67\,\si{\micro m}, so
+    $\tau_\mathrm{dust}(\lambda) = \tau_{0.67}\,R(\lambda)$ with
+    $R = \langle C(\lambda)\rangle/\langle C(0.67)\rangle$. The dust amount
+    cancels; only size and optical constants matter.
+  \item \textbf{Optical constants} (\code{refractive\_index}): tabulated
+    Mars dust values (Wolff et al.), interpolated:
+    $m(1.55) = 1.489 - 0.0027i$, $m(4.557) = 1.458 - 0.0112i$.
+  \item \textbf{Grid}: $r_\mathrm{eff} = 0.5$--7\,\si{\micro m}, $v_\mathrm{eff} = 0.1$--0.4,
+    $k$ at 4.557\,\si{\micro m}\ $\times0.5/1/2$.
+  \item \textbf{Crossover} (\code{zero\_crossing}): $r^*$ where
+    $R_\mathrm{mid} - R_{1.55}$ changes sign, by linear interpolation.
+\end{itemize}
+
+\textbf{Why the advantage reverses.} Small grains ($r \approx 1.5$\,\si{\micro m}):
+at 4.557\,\si{\micro m}\ $x \approx 2$, below the extinction peak, so $Q$ is small
+($R = 0.63$), while at 1.55\,\si{\micro m}\ $x \approx 6$, near the peak ($R = 1.15$).
+Large grains ($r \gtrapprox 3$\,\si{\micro m}): now the mid-IR sits on its peak while the
+shorter wavelengths have already fallen to $Q \approx 2$, so the mid-IR
+loses more. Result: $r^* = 2.62$\,\si{\micro m}\ ($v_\mathrm{eff} = 0.3$), 2.06--3.00\,\si{\micro m}\
+for $v_\mathrm{eff} = 0.1$--0.4; $k\times0.5$--2 shifts it by $<0.08$\,\si{\micro m}.
+
+\handcheck{Rough $Q$ without a Mie code: the anomalous-diffraction
+approximation (van de Hulst) for a non-absorbing sphere,
+$Q \approx 2 - \frac{4}{\rho}\sin\rho + \frac{4}{\rho^2}(1-\cos\rho)$ with
+$\rho = 2x(n-1)$. It peaks at $\rho \approx 4.1$ ($Q \approx 3.2$). For
+$r = 1.5$\,\si{\micro m}, $\lambda = 4.557$\,\si{\micro m}, $n = 1.458$: $x = 2.07$,
+$\rho = 1.9$, $Q \approx 1.5$, below the peak, as Mie gives. Place
+$r_\mathrm{eff}$ on the $\rho$ axis for each wavelength to see where each
+sits relative to the peak.}
+
+\section{Link budget (\code{src/link.py}, \code{src/run\_link.py})}
+
+\textbf{Idea.} Received power in dB is a sum of gains and losses:
+\begin{equation}
+  P_r = P_t + G_t + G_r - L_\mathrm{fs} - L_\mathrm{atm} + 10\log(\eta_t\eta_r),
+\end{equation}
+with $G_t = 8/\theta^2$ (beam divergence $\theta$),
+$G_r = (\pi D/\lambda)^2$ and $L_\mathrm{fs} = (4\pi R/\lambda)^2$.
+$G_r/L_\mathrm{fs} = D^2/(16R^2)$ does not depend on $\lambda$. Since the
+baseline keeps the same $\theta$, the wavelength changes the margin only
+through $L_\mathrm{atm}$.
+
+\begin{itemize}
+  \item Baseline (Fern\'andez Rodr\'iguez et al.\ 2024): 200\,mW,
+    $\theta = 380$\,\si{\micro rad}, $D = 0.8$\,m, $R = 354.5$\,km,
+    $\eta = 0.8$ each, required $-35.5$\,dBm, 7.2\,dB atmosphere.
+  \item Their dusty season: $\tau_{0.67} = 7.2/(4.343\times1.1) = 1.507$.
+  \item \code{run\_link.py}: for each scenario A--E and elevation 90/30$^\circ$:
+    loss $= (\text{gas} + 4.343\,\tau_{0.67}R)/\sin\varepsilon$, margin
+    $= P_r - (-35.5)$.
+\end{itemize}
+
+\handcheck{Without atmosphere:
+$23.0 + 77.4 - 125.0 - 1.9 = -26.5$\,dBm, i.e.\ 9.0\,dB above the
+required power. So margin $= 9.0\,\text{dB} - L_\mathrm{atm}$ at both
+wavelengths. Scenario B, zenith: $L = 4.343\times1.507\times1.148 + 0.005
+= 7.52$\,dB at 1.55\,\si{\micro m}\ (margin 1.5) and
+$4.343\times1.507\times0.626 + 0.014 = 4.11$\,dB at 4.557\,\si{\micro m}\ (margin 4.9).}
+
+\textbf{Not included.} Same power and efficiencies at both wavelengths:
+photon numbers, detector efficiency and noise are outside the
+atmosphere-only comparison.
+
+\section{Validation}
+
+\begin{itemize}
+  \item \code{tests/test\_physics.py} (16 tests): Voigt area, $S$ at 296\,K,
+    Doppler width, hydrostatics and columns, Mie Rayleigh and $Q\to2$
+    limits, $r_\mathrm{eff}/v_\mathrm{eff}$ recovery, $R(0.67)=1$, zero
+    crossing, gain cancellation, band average.
+  \item \code{check\_hapi.py}: own cross-sections against HAPI for the
+    lowest layer: median difference $2$--$6\times10^{-5}$, 99\,\% of points
+    within 1.3\,\%.
+  \item Grid check: 1000 vs 3000 radii changes $\langle C\rangle$ by
+    $\le0.1$\,\%.
+  \item Baseline: the budget code reproduces 7.2\,dB loss and 1.8\,dB
+    margin.
+  \item Independent re-derivation (separate scripts, by hand first): all
+    central numbers agree; $r^*$ within 0.002\,\si{\micro m}; no code errors.
+\end{itemize}
+
+\section{Suggested order for your own checks}
+\begin{enumerate}
+  \item The four grey boxes above, on paper, before looking at the code
+    output.
+  \item Read \code{src/link.py} (shortest) and recompute the margin.
+  \item Read \code{src/dust.py} (about 60 lines); run
+    \code{python -c "from src import dust; print(dust.tau\_ratio(1.55, 1.5))"}
+    and compare with 1.148 (the default 3000-radius grid gives 1.1487).
+  \item Read \code{src/gas.py:tau\_molecule}; open
+    \code{results/gas\_summary.json} for the window numbers.
+  \item Look at Fig.\ 2 of the paper with the grain-size argument of
+    Sec.\ 4 in mind.
+\end{enumerate}
+
+\end{document}

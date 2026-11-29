@@ -25,10 +25,15 @@ you write here as published.
   (3) a journal paper only if the RNAAS goes well.
 - **Priority:** the HKUST assignment comes first. Everything before
   30 Nov serves the graded essay; the RNAAS is only an option afterwards.
-- **Template (use only this one):** AASTeX v7.0.1 in the Overleaf project,
-  cloned to `../paper/` (outside this public repository, because the final
-  PDFs carry the student ID). The graded paper is written in it at full
-  length, following the course requirements below, not the RNAAS limits.
+- **Template (use only this one, for the paper and the course note):** the
+  layout of Hannes's BIEN 3410 report, kept in `../paper/hkust_preamble.tex`
+  (TUM Article v2.0.0 `tumarticle`, class files in `../paper/tum/`, HKUST
+  logo, PHYS 1002 header). Numbered references in brackets (`\cite`,
+  IEEEtran style, full-width list at the end via `\printreferences`). It
+  lives in the Overleaf project cloned to `../paper/` (outside this public
+  repository, because the final PDFs carry the student ID). The graded paper
+  is written in it at full length, following the course requirements below,
+  not the RNAAS limits. AASTeX v7 only for a later RNAAS.
 - **Later option, RNAAS:**
   [guidelines](https://journals.aas.org/research-note-preparation-guidelines/):
   ≤ 1,500 words including title, headers, captions and references (150 for
@@ -110,8 +115,9 @@ If a step slips, cut scope (fewer cases, one profile), never the checks.
 - CO₂-broadened widths: for CO₂ lines use `gamma_self`; check whether HITRAN
   `gamma_CO2` comes from Tan et al. 2022. `gamma_CO2` is missing for H₂O
   (see `data/README.md`).
-- Grain size controls the answer: the mid-IR advantage reverses for
-  effective radii of about 3 µm or more (`explore/dust_mie_check.py`).
+- Grain size controls the answer: the mid-IR advantage reverses at
+  r* = 2.62 µm (v_eff 0.3; 2.06–3.00 µm for v_eff 0.1–0.4), from
+  `src/run_dust.py` (revision R1; the smoke test gave ≈ 3 µm).
 
 ## Logging
 
